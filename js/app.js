@@ -10,8 +10,14 @@
   const num = (n) => String(n).replace('-', '−');
   const TIPO = { jogador: 'Jogador', aliado: 'Aliado', inimigo: 'Inimigo' };
 
+  /** Jogadores e aliados só têm nome e Iniciativa total; listas antigas, com d20 e valor, viram isso. */
+  function lerEstado(o) {
+    const e = I.normalizar(o);
+    if (e) e.combatentes.filter((c) => c.tipo !== 'inimigo').forEach((c) => Object.assign(c, { totalFixo: I.total(c), d20: null, bonus: null, des: 0 }));
+    return e;
+  }
   const formNovo = () => ({ tipo: 'jogador', nome: '', bonus: '', des: '', qtd: 1, d20: '', total: '', nunca: false, calc: false, nivel: 1, treinado: true, outros: '', mods: [] });
-  let estado = (() => { try { return I.normalizar(JSON.parse(localStorage.getItem(CHAVE))); } catch (e) { return null; } })() || I.novoEstado();
+  let estado = (() => { try { return lerEstado(JSON.parse(localStorage.getItem(CHAVE))); } catch (e) { return null; } })() || I.novoEstado();
   let tela = estado.fase === 'combate' ? 'combate' : 'preparo';
   let form = formNovo();
   const historia = [];
@@ -64,14 +70,23 @@
   // ---------- tela: preparo ----------
   function formulario() {
     const luta = estado.fase === 'combate';
+    if (form.tipo !== 'inimigo') return `<form id="novo" class="cartao" autocomplete="off">
+      ${segmentos('form-tipo', Object.entries(TIPO), form.tipo, 'Tipo de combatente')}
+      <div class="form-linha">
+        ${entrada('nome', 'Nome', 'text', 'maxlength="60" placeholder="Nome do personagem"')}
+        ${entrada('total', 'Iniciativa total')}
+      </div>
+      ${luta ? '' : `<div class="form-marcas">${marcar('nunca', 'Nunca fica surpreendido')}</div>`}
+      <button type="submit" class="btn ${luta || !estado.combatentes.length ? 'primario' : ''}">${ic('mais')}${luta ? 'Entrar na batalha' : 'Adicionar'}</button>
+    </form>`;
     const t20 = estado.sistema === 't20';
     return `<form id="novo" class="cartao" autocomplete="off">
       ${segmentos('form-tipo', Object.entries(TIPO), form.tipo, 'Tipo de combatente')}
       <div class="form-linha">
-        ${entrada('nome', 'Nome', 'text', `maxlength="60" placeholder="${form.tipo === 'inimigo' ? 'Goblin salteador' : 'Nome do personagem'}"`)}
+        ${entrada('nome', 'Nome', 'text', `maxlength="60" placeholder="Goblin salteador"`)}
         ${form.calc ? `<div class="campo"><span>Iniciativa</span><output class="valor-calc" id="bonus-calc">${I.sinal(bonusForm())}</output></div>` : entrada('bonus', 'Iniciativa', 'number', 'placeholder="0"')}
         ${t20 || form.calc ? entrada('des', 'Destreza', 'number', 'placeholder="0"') : ''}
-        ${form.tipo === 'inimigo' ? entrada('qtd', 'Quantos', 'number', 'min="1" max="30"') : ''}
+        ${entrada('qtd', 'Quantos', 'number', 'min="1" max="30"')}
         ${luta ? entrada('d20', 'd20 (vazio: o app rola)', 'number', 'min="1" max="20"') : ''}
       </div>
       <div class="form-marcas">
@@ -100,10 +115,10 @@
     return `<li class="teste ${c.tipo}">
       <input type="text" class="nome-ed" data-campo="nome" data-id="${c.id}" data-foco="nome-${c.id}" aria-label="Nome" maxlength="60" value="${esc(c.nome)}">
       <span class="etiqueta ${c.tipo}">${TIPO[c.tipo]}</span>
-      ${campo('bonus', 'Valor', c.bonus)}
+      ${c.tipo !== 'inimigo' ? campo('total', 'Iniciativa', t) : `${campo('bonus', 'Valor', c.bonus)}
       ${estado.sistema === 't20' ? campo('des', 'Des', c.des) : ''}
       <span class="dado">${campo('d20', 'd20', c.d20, 'min="1" max="20" placeholder="–"')}<button type="button" class="btn icone" data-acao="rolar-um" data-id="${c.id}" data-foco="rolar-${c.id}" aria-label="Rolar o d20 de ${esc(c.nome)}" title="Rolar o d20">${ic('dado')}</button></span>
-      ${campo('total', 'Total', t, 'placeholder="–"')}
+      ${campo('total', 'Total', t, 'placeholder="–"')}`}
       <label class="check surpresa" title="${c.nunca ? 'Nunca fica surpreendido' : 'Não age na 1ª rodada'}"><input type="checkbox" data-campo="surpreendido" data-id="${c.id}" data-foco="surp-${c.id}" ${c.surpreendido ? 'checked' : ''} ${c.nunca ? 'disabled' : ''}><span>${c.nunca ? 'Nunca surpreso' : 'Surpreendido'}</span></label>
       <button type="button" class="btn icone discreto" data-acao="remover" data-id="${c.id}" aria-label="Remover ${esc(c.nome)}" title="Remover">${ic('x')}</button>
       ${junto && I.valor(c) !== c.bonus ? `<small class="junto">Soma ${I.sinal(I.valor(c))}, o menor valor entre os inimigos</small>` : ''}
@@ -118,22 +133,22 @@
         <div class="acoes">${btn('novo-combate', 'Encerrar e tirar os inimigos')}${btn('novo-combate', 'Encerrar e manter todos', { v: 'tudo' })}</div>
         <footer class="passo-pe"><span></span>${btn('ir', 'Voltar ao combate' + ic('direita'), { v: 'combate', cls: 'primario' })}</footer>`;
     }
-    const falta = l.filter((c) => I.total(c) === null).length;
+    const falta = l.filter((c) => c.tipo === 'inimigo' && I.total(c) === null).length;
     const tem = (t) => l.some((c) => (t === 'inimigo') === (c.tipo === 'inimigo'));
-    return cab('g_brasao', 'pessoas', 'Quem vai lutar', 'Adicione o grupo e os inimigos, anote ou role os testes e comece. O grupo fica salvo para o próximo combate.')
+    return cab('g_brasao', 'pessoas', 'Quem vai lutar', 'Adicione o grupo e os inimigos, anote a Iniciativa e comece. O grupo fica salvo para o próximo combate.')
       + `<div class="linha-sistema"><span>Regras de</span>${segmentos('sistema', Object.entries(globalThis.LIVROS).map(([k, v]) => [k, v.nome]), estado.sistema, 'Sistema')}</div>`
       + `<h2 class="secao">Adicionar</h2>` + formulario()
       + (l.length ? `<h2 class="secao">Testes de Iniciativa <small>${regra('Teste de Iniciativa')}</small></h2>
-        <p class="dica">Digite o d20 rolado na mesa, digite o total direto ou deixe o app rolar.</p>
-        <div class="acoes">
-          ${btn('rolar', falta ? `Rolar os que faltam (${falta})` : 'Todos já têm teste', { ic: 'dado', cls: falta ? 'primario' : '', off: !falta })}
-          ${btn('rolar', 'Rolar tudo de novo', { v: 'todos' })}
-          ${tem('inimigo') && tem('grupo') ? btn('surpresa', 'Inimigos surpreendidos', { v: 'inimigo' }) + btn('surpresa', 'Grupo surpreendido', { v: 'grupo' }) : ''}
-        </div>
+        <p class="dica">${[tem('grupo') ? 'Digite a Iniciativa total de cada personagem.' : '', tem('inimigo') ? 'Para os inimigos, digite o d20, o total ou deixe o app rolar.' : ''].join(' ').trim()}</p>
+        ${tem('inimigo') ? `<div class="acoes">
+          ${btn('rolar', falta ? `Rolar inimigos (${falta})` : 'Inimigos já têm teste', { ic: 'dado', cls: falta ? 'primario' : '', off: !falta })}
+          ${btn('rolar', 'Rolar inimigos de novo', { v: 'todos' })}
+          ${tem('grupo') ? btn('surpresa', 'Inimigos surpreendidos', { v: 'inimigo' }) + btn('surpresa', 'Grupo surpreendido', { v: 'grupo' }) : ''}
+        </div>` : ''}
         ${tem('inimigo') ? `<label class="campo modo"><span>Teste dos inimigos (${regra('Teste dos inimigos')})</span><select data-campo="modo" data-foco="modo">${MODOS().map(([v, n]) => `<option value="${v}" ${v === estado.modoInimigos ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
         <ul class="testes">${l.map(linhaTeste).join('')}</ul>
         <footer class="passo-pe">${btn('limpar', 'Apagar todos', { ic: 'x' })}${btn('comecar', 'Começar o combate' + ic('direita'), { cls: 'primario' })}</footer>`
-        : `<div class="vazio-estado"><strong>Ninguém na lista ainda</strong>Comece pelos jogadores: nome e valor de Iniciativa bastam.</div>`);
+        : `<div class="vazio-estado"><strong>Ninguém na lista ainda</strong>Comece pelos jogadores: nome e Iniciativa total bastam.</div>`);
   }
 
   // ---------- tela: combate ----------
@@ -186,7 +201,7 @@
       const l = I.esperando(estado);
       topo = `<section class="detalhe agora"><h2>Fim da rodada: ${l.map((c) => esc(c.nome)).join(', ')} ${l.length > 1 ? 'ainda esperam' : 'ainda espera'}</h2>
         <p class="desc">A contagem chegou ao limite. Age agora ou abre mão do turno (${regra('Limite para atrasar')}).${l.length > 1 ? ' Quem tem o maior valor tem o direito de agir por último, então a lista começa pelo menor.' : ''}</p>
-        <ul class="decidir">${l.map((c) => `<li><b>${esc(c.nome)}</b> <span class="pag">valor ${I.sinal(c.bonus)}</span>${btn('fim-agir', 'Agir agora', { id: c.id, cls: 'peq' })}${btn('fim-passar', 'Abrir mão', { id: c.id, cls: 'peq' })}</li>`).join('')}</ul></section>`;
+        <ul class="decidir">${l.map((c) => `<li><b>${esc(c.nome)}</b> ${c.bonus === null ? '' : `<span class="pag">valor ${I.sinal(c.bonus)}</span>`}${btn('fim-agir', 'Agir agora', { id: c.id, cls: 'peq' })}${btn('fim-passar', 'Abrir mão', { id: c.id, cls: 'peq' })}</li>`).join('')}</ul></section>`;
     } else topo = `<section class="detalhe agora"><h2>Ninguém de pé</h2><p class="desc">Todos estão fora de combate.</p></section>`;
     return cab('g_espada', 'machado', `Rodada ${estado.rodada}`, `Regras de ${globalThis.LIVROS[estado.sistema].nome}. Arraste ou use as setas para reorganizar; clique no número para mudar a Iniciativa.`)
       + topo
@@ -207,6 +222,7 @@
       <p class="dica">${globalThis.BONUS_NOTAS[s]} Nunca fica surpreendido: ${globalThis.NUNCA[s].replace('Por', 'por')}</p>
       <h2 class="secao">Onde o livro não diz</h2>
       <div class="cartao"><p><b>Ação preparada usada já na rodada seguinte.</b> A Iniciativa sobe para acima de quem está agindo, e o livro não diz se o turno normal dessa rodada ainda vem. O app pergunta; por padrão, não vem, porque a nova Iniciativa já passou.</p>
+      <p><b>Personagens só com o total.</b> O app não sabe o valor da perícia de jogadores e aliados. Por isso, empates com eles são sorteados (se a mesa decidir outra ordem, use as setas) e o limite para atrasarem é −10.</p>
       <p><b>Abrir mão do turno no limite.</b> O app deixa a Iniciativa no valor do limite para as próximas rodadas.</p>
       <p><b>Sobe quem estava caído.</b> Se a vez dele já passou na rodada, só age na próxima.</p></div>`;
   }
@@ -275,7 +291,7 @@
   addEventListener('storage', (ev) => {
     if (ev.key !== CHAVE || !ev.newValue) return;
     let novo = null;
-    try { novo = I.normalizar(JSON.parse(ev.newValue)); } catch (e) { /* ignora valor inválido */ }
+    try { novo = lerEstado(JSON.parse(ev.newValue)); } catch (e) { /* ignora valor inválido */ }
     if (!novo) return;
     estado = novo; historia.length = 0;
     if (janela.open) janela.close();
@@ -298,7 +314,7 @@
   function janelaAtrasar(id) {
     const c = estado.combatentes.find((x) => x.id === id);
     const lim = I.limite(c);
-    abrirJanela(`<h2>Atrasar</h2><p class="sub">${esc(c.nome)}, Iniciativa ${num(c.ini)}, valor ${I.sinal(c.bonus)}</p>
+    abrirJanela(`<h2>Atrasar</h2><p class="sub">${esc(c.nome)}, Iniciativa ${num(c.ini)}${c.bonus === null ? '' : `, valor ${I.sinal(c.bonus)}`}</p>
       <p class="desc">A Iniciativa cai pelo resto do combate, até no máximo ${num(lim)} (${regra('Atrasar')}).</p>
       <div class="opcao-atraso"><label class="campo"><span>Novo valor, de ${num(c.ini - 1)} a ${num(lim)}</span><input type="number" name="valor" value="${c.ini - 1}" min="${lim}" max="${c.ini - 1}" autofocus></label><button type="submit" class="btn primario" name="modo" value="valor">Atrasar para este valor</button></div>
       <p class="ou">ou</p><button type="submit" class="btn" name="modo" value="esperar" formnovalidate>Esperar e decidir na hora</button>
@@ -345,7 +361,7 @@
     if (!f) return;
     let o = null;
     try { o = JSON.parse(await f.text()); } catch (e) { /* cai no aviso */ }
-    const novo = o && o.app === 'iniciativa-rpg' ? I.normalizar(o) : null;
+    const novo = o && o.app === 'iniciativa-rpg' ? lerEstado(o) : null;
     if (!novo) return avisar('Este arquivo não é uma lista salva por este app.');
     mudar(() => { estado = novo; tela = novo.fase === 'combate' ? 'combate' : 'preparo'; });
   });
@@ -415,7 +431,7 @@
     ev.preventDefault();
     if (!form.nome.trim()) { avisar('Dê um nome.'); return $('[data-form="nome"]').focus(); }
     const luta = estado.fase === 'combate';
-    if (!mudar(() => I.adicionar(estado, { ...form, bonus: bonusForm() }))) return;
+    if (!mudar(() => I.adicionar(estado, form.tipo === 'inimigo' ? { ...form, total: '', bonus: bonusForm() } : { tipo: form.tipo, nome: form.nome, nunca: form.nunca, total: form.total, bonus: null }))) return;
     form = { ...formNovo(), tipo: form.tipo, calc: form.calc, nivel: form.nivel };
     render();
     if (luta) return irPara('combate');

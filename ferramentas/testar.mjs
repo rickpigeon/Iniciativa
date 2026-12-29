@@ -180,6 +180,14 @@ test('empate com um grupo é um desempate só, e ninguém cai no meio dele', () 
     I.adicionar(e, { nome: 'J', bonus: 2, total: 12 }, dados(...r)); assert.equal(ordem(e), esperado);
   }
 });
+test('personagem só com o total: sem rolagem, e o inimigo não ganha o empate de graça', () => {
+  const novo = () => { const e = I.novoEstado(); I.adicionar(e, { nome: 'P', bonus: null, total: 15 }); const [g] = I.adicionar(e, { nome: 'G', tipo: 'inimigo', bonus: 9 }); I.definirTeste(e, g.id, { total: 15 }); return e; };
+  for (const [r, esperado] of [[[12, 4], 'P G'], [[4, 12], 'G P']]) { const e = novo(); I.comecar(e, dados(...r)); assert.equal(ordem(e), esperado); assert.equal(I.limite(c(e, 'P')), -10); const semId = (l) => l.map((x) => ({ ...x, id: 0 })); assert.deepEqual(semId(I.normalizar(JSON.parse(JSON.stringify(e))).combatentes), semId(e.combatentes)); }
+  const e = I.novoEstado(); I.adicionar(e, { nome: 'P', bonus: null }); I.rolar(e, { todos: true }, dados());
+  assert.throws(() => I.comecar(e), /Falta a Iniciativa de P/); I.definirTeste(e, id(e, 'P'), { total: 12 }); I.comecar(e);
+  assert.throws(() => I.adicionar(e, { nome: 'Q', bonus: null, total: '' }), /Digite a Iniciativa total de Q/); assert.equal(e.combatentes.length, 1);
+  I.adicionar(e, { nome: 'Q', bonus: null, total: 14 }); assert.equal(ordem(e), 'Q P');
+});
 test('estado salvo volta igual; lixo é recusado ou limpo', () => {
   const e = monta(ABC); I.esperar(e, id(e, 'A')); I.preparar(e, id(e, 'B'), 'y');
   assert.deepEqual(I.normalizar(JSON.parse(JSON.stringify(e))), e);

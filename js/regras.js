@@ -36,7 +36,8 @@
     id: 'c' + (++e.seq),
     nome: String(d.nome || '').trim().slice(0, 60) || 'Sem nome',
     tipo: TIPOS.includes(d.tipo) ? d.tipo : 'jogador',
-    bonus: inteiro(d.bonus), des: inteiro(d.des),
+    // bonus null: só se conhece o total (personagens). Aí o valor da perícia não decide nada.
+    bonus: d.bonus === null ? null : inteiro(d.bonus), des: inteiro(d.des),
     nunca: !!d.nunca, surpreendido: !!d.surpreendido && !d.nunca,
     d20: null, totalFixo: null, grupo: null, bonusTeste: null, desempate: [],
     ini: null, agiu: 0, entra: 0, esperando: false, preparada: null, fora: false, atrasouEm: 0,
@@ -47,7 +48,10 @@
   const valor = (c) => (c.bonusTeste === null ? c.bonus : c.bonusTeste);
   const total = (c) => (c.totalFixo !== null ? c.totalFixo : c.d20 !== null ? c.d20 + valor(c) : null);
   /** Até onde dá para atrasar: −10 menos o valor de Iniciativa (T20 p. 235; Ghanor p. 192). */
-  const limite = (c) => -10 - c.bonus;
+  const limite = (c) => -10 - (c.bonus || 0);
+  const semValor = (c) => c.bonus === null;
+  /** Diferença de valor entre dois; 0 quando o de algum deles não é conhecido. */
+  const maiorValor = (a, b) => (semValor(a) || semValor(b) ? 0 : valor(b) - valor(a));
   const anotar = (e, texto) => { e.log.push({ r: e.rodada, texto }); if (e.log.length > 200) e.log.shift(); };
 
   // ---------- preparo e testes ----------
@@ -70,10 +74,14 @@
   function adicionar(e, d, rng) {
     const qtd = d.tipo === 'inimigo' ? inteiro(d.qtd, 1, 1, 30) : 1;
     const novos = Array.from({ length: qtd }, (_, i) => criar(e, { ...d, nome: qtd > 1 ? `${String(d.nome || '').trim() || 'Inimigo'} ${i + 1}` : d.nome }));
-    if (e.fase === 'preparo') { e.combatentes.push(...novos); agrupar(e); return novos; }
+    const fixo = inteiro(d.total, null);
+    if (e.fase === 'preparo') {
+      novos.forEach((c) => { c.totalFixo = fixo; });
+      e.combatentes.push(...novos); agrupar(e); return novos;
+    }
     // Entrando na Batalha (T20 p. 231; Ghanor p. 188): testa agora e age a partir da rodada seguinte
-    const fixo = d.total === '' || d.total === undefined || d.total === null ? null : inteiro(d.total);
     const digitado = fixo === null && d.d20 ? inteiro(d.d20, 1, 1, 20) : null;
+    if (fixo === null && semValor(novos[0])) erro(`Digite a Iniciativa total de ${novos[0].nome}.`);
     const separados = e.modoInimigos === 'individual' && fixo === null && digitado === null;
     let dado = null;
     novos.forEach((c, i) => {
@@ -120,7 +128,7 @@
     agrupar(e);
     const feitos = new Set();
     for (const c of e.combatentes) {
-      if (!todos && total(c) !== null) continue;
+      if (semValor(c) || (!todos && total(c) !== null)) continue;
       if (c.grupo && feitos.has(c.grupo)) continue;
       definirTeste(e, c.id, { d20: d20(rng) });
       if (c.grupo) feitos.add(c.grupo);
@@ -130,6 +138,12 @@
 
   const lexico = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const x = (b[i] || 0) - (a[i] || 0); if (x) return x; } return 0; };
 
+  /** Se alguém do empate só tem o total, o valor de perícia não conta para ninguém ali: decide o sorteio. */
+  function valorNoEmpate(e) {
+    const cegos = new Set(e.combatentes.filter(semValor).map(total));
+    return (c) => (cegos.has(total(c)) ? 0 : valor(c));
+  }
+
   /** Empate: maior valor de perícia; persistindo, novo teste entre os empatados (T20 p. 231; Ghanor p. 188). */
   function desempatar(e, rng) {
     e.combatentes.forEach((c) => { c.desempate = []; });
@@ -138,7 +152,8 @@
       const u = c.grupo && unidades.find((x) => x[0].grupo === c.grupo);
       if (u) u.push(c); else unidades.push([c]);
     }
-    const chave = (u) => [total(u[0]), valor(u[0]), ...u[0].desempate].join('|');
+    const v = valorNoEmpate(e);
+    const chave = (u) => [total(u[0]), v(u[0]), ...u[0].desempate].join('|');
     for (;;) {
       const m = new Map();
       unidades.forEach((u) => m.set(chave(u), [...(m.get(chave(u)) || []), u]));
@@ -154,11 +169,12 @@
     if (!e.combatentes.length) erro('Adicione alguém antes de começar.');
     agrupar(e);
     const falta = e.combatentes.filter((c) => total(c) === null);
-    if (falta.length) erro(`Falta o teste de ${falta.map((c) => c.nome).join(', ')}.`);
+    if (falta.length) erro(`Falta a Iniciativa de ${falta.map((c) => c.nome).join(', ')}.`);
     if (e.combatentes.every((c) => c.surpreendido)) erro('Todos estão surpreendidos. Se nenhum lado percebe o outro, não há combate.');
     desempatar(e, rng);
     const ordem = new Map(e.combatentes.map((c, i) => [c.id, i]));
-    e.combatentes.sort((a, b) => total(b) - total(a) || valor(b) - valor(a) || lexico(a.desempate, b.desempate) || b.bonus - a.bonus || ordem.get(a.id) - ordem.get(b.id));
+    const v = valorNoEmpate(e);
+    e.combatentes.sort((a, b) => total(b) - total(a) || v(b) - v(a) || lexico(a.desempate, b.desempate) || b.bonus - a.bonus || ordem.get(a.id) - ordem.get(b.id));
     e.combatentes.forEach((c) => Object.assign(c, { ini: total(c), agiu: 0, entra: 0, esperando: false, preparada: null, fora: false, atrasouEm: 0 }));
     Object.assign(e, { fase: 'combate', rodada: 1, vez: null, fimRodada: false, log: [] });
     anotar(e, 'O combate começou.');
@@ -177,7 +193,7 @@
     .sort((a, b) => vantagem(e, b, a));
 
   /** Entre quem atrasa: maior valor de Iniciativa; no T20, depois a maior Destreza (p. 236). <0 = a na frente. */
-  const vantagem = (e, a, b) => valor(b) - valor(a) || (e.sistema === 't20' ? b.des - a.des : 0);
+  const vantagem = (e, a, b) => maiorValor(a, b) || (e.sistema === 't20' && !semValor(a) && !semValor(b) ? b.des - a.des : 0);
 
   /** Começa o turno de alguém. A ação preparada numa rodada anterior vence aqui. */
   function darVez(e, c) {
@@ -217,7 +233,7 @@
       if (o.ini !== c.ini) return o.ini < c.ini;
       if (sorteio && c.grupo && o.grupo === c.grupo) return false;
       if (o.grupo && sorteados.has(o.grupo)) return sorteados.get(o.grupo) < 0;
-      let v = atraso ? vantagem(e, c, o) : valor(o) - valor(c);
+      let v = atraso ? vantagem(e, c, o) : maiorValor(c, o);
       while (!v && sorteio) {
         const a = d20(rng); const b = d20(rng); v = b - a;
         if (v) anotar(e, `Desempate entre ${c.nome} (${a}) e ${o.nome} (${b}).`);
@@ -247,7 +263,7 @@
     const n = inteiro(v, null);
     if (n === null) erro('Diga o novo valor de Iniciativa.');
     if (n >= c.ini) erro(`Atrasar só reduz a Iniciativa: use um valor menor que ${c.ini}.`);
-    if (n < limite(c)) erro(`${c.nome} só pode atrasar até ${limite(c)} (−10 menos o valor ${sinal(c.bonus)}).`);
+    if (n < limite(c)) erro(`${c.nome} só pode atrasar até ${limite(c)} (${semValor(c) ? 'o app usa −10 para personagens' : `−10 menos o valor ${sinal(c.bonus)}`}).`);
     anotar(e, `${c.nome} atrasa de ${c.ini} para ${n}.`);
     c.ini = n; c.atrasouEm = e.rodada;
     posicionar(e, c, { atraso: true });
