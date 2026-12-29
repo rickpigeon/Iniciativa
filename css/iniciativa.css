@@ -1,0 +1,137 @@
+/* Peças próprias deste app. As cores, a moldura, os botões e os três temas vêm de estilo.css,
+   cópia do Tormenta Fichas: para acompanhar o visual de lá, copie o arquivo de novo. */
+.cartao { background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--r-caixa); padding: 18px 20px; box-shadow: inset 0 1px 0 var(--brilho), var(--sombra-leve); }
+main .acoes, dialog .acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.marca .longo { font-style: normal; }
+.btn-topo:disabled { opacity: 0.45; cursor: default; }
+.btn.icone { padding: 0; width: 38px; height: 38px; flex: none; }
+.check { display: inline-flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin: 3px 0 0; flex: none; }
+.linha-sistema { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 28px; color: var(--tinta-2); }
+
+/* adicionar */
+#novo .segmentos { margin-bottom: 16px; }
+.form-linha { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0 14px; }
+.form-linha .campo:has([data-form='nome']) { grid-column: span 2; }
+.form-linha .campo { align-content: end; }
+.valor-calc { font: 700 22px/40px var(--fonte); color: var(--ouro-escuro); font-variant-numeric: tabular-nums; }
+.form-marcas { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 16px; }
+.calculo { padding: 14px 0 2px; border-top: 1px solid var(--linha); }
+.calculo .chips { margin: 12px 0; }
+
+/* testes: cada linha vira grade; o rótulo fica em cima do campo */
+.modo { max-width: 460px; margin: 16px 0 4px; }
+.testes { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+.teste { position: relative; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; padding: 10px 46px 10px 12px; border: 1px solid var(--linha); border-radius: var(--r); background: color-mix(in srgb, var(--superficie) 70%, transparent); }
+.teste .nome-ed { flex: 1 1 130px; width: 130px; font-weight: 700; }
+.teste .etiqueta { align-self: center; }
+.teste .rot { display: block; font-size: 13px; color: var(--tinta-3); }
+.teste input[type='number'] { width: 60px; text-align: center; font-variant-numeric: tabular-nums; }
+.teste [data-campo='total'] { font-weight: 700; color: var(--ouro-escuro); }
+.teste .dado { display: inline-flex; align-items: end; gap: 4px; }
+.teste .dado .btn { height: 40px; }
+.teste .surpresa { align-self: center; font-size: 15px; }
+.teste .btn.discreto { position: absolute; top: 8px; right: 4px; }
+.teste .junto { flex: 1 0 100%; color: var(--tinta-3); font-size: 14px; }
+.etiqueta { display: inline-block; font-size: 13px; line-height: 1.35; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--linha-forte); color: var(--tinta-2); }
+.etiqueta.jogador { border-color: var(--ouro); color: var(--ouro-escuro); }
+.etiqueta.aliado { border-color: var(--verde); color: var(--verde-tinta); }
+.etiqueta.inimigo { border-color: var(--sangue); color: var(--sangue-tinta); }
+.etiqueta.espera { background: var(--ambar-fundo); border-color: transparent; color: var(--ambar-tinta); }
+.etiqueta.pronta { background: var(--ceu-fundo); border-color: transparent; color: var(--ceu); border-radius: 10px; overflow-wrap: anywhere; }
+.etiqueta.surpresa { background: var(--sangue-fundo); border-color: transparent; color: var(--sangue-tinta); }
+
+/* a vez */
+.agora { margin-bottom: 8px; }
+.agora .sub { margin-bottom: 0; }
+.agora h2 { overflow-wrap: anywhere; }
+.agora .desc { margin-bottom: 18px; }
+.decidir { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.decidir li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* ordem */
+.ordem { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.vaga {
+  position: relative; display: grid; grid-template-columns: 24px 66px minmax(140px, 1fr) auto auto; align-items: center; gap: 6px 12px;
+  padding: 8px 8px 8px 6px; border: 1px solid var(--linha); border-radius: var(--r);
+  background: color-mix(in srgb, var(--superficie) 80%, transparent);
+}
+.vaga.apagada .quem b, .vaga.apagada .ini { color: var(--tinta-3); }
+.vaga.fora .quem b { text-decoration: line-through; }
+.vaga.vez { background: var(--ouro-fundo) linear-gradient(100deg, var(--ouro-claro), var(--ouro-fundo) 80%); border-color: var(--ouro); box-shadow: 0 0 0 1px var(--ouro), var(--sombra); }
+[data-tema='gotico'] .vaga.vez { background: linear-gradient(90deg, rgba(124, 21, 34, 0.6), rgba(9, 6, 5, 0.9) 55%); box-shadow: 0 0 0 1px rgba(201, 161, 78, 0.6), 0 4px 18px -5px var(--brasa); }
+.pega { display: grid; place-items: center; height: 40px; color: var(--tinta-3); cursor: grab; touch-action: none; }
+.pega:hover { color: var(--ouro-escuro); }
+.arrastando { opacity: 0.5; }
+.arrastando .pega { cursor: grabbing; }
+.solta-antes::before, .solta-fim::before { content: ''; position: absolute; left: 0; right: 0; height: 3px; border-radius: 2px; background: var(--ouro-escuro); }
+.solta-antes::before { top: -6px; }
+.solta-fim::before { bottom: -6px; }
+.vaga .ini { text-align: center; font-weight: 700; font-size: 21px; padding: 4px 2px; font-variant-numeric: tabular-nums; }
+.quem { min-width: 0; }
+.quem b { font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+.etiquetas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.vaga-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 330px; }
+.vaga-acoes .btn { overflow-wrap: anywhere; }
+.setas { display: flex; }
+.setas .btn { width: 32px; }
+.cima svg { transform: rotate(-90deg); }
+.baixo svg { transform: rotate(90deg); }
+/* setas numéricas do navegador roubam espaço de campos tão estreitos */
+.vaga .ini, .teste input[type='number'] { appearance: textfield; }
+.vaga .ini::-webkit-inner-spin-button, .teste input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+
+/* painel e regras */
+.painel-stats.tres { grid-template-columns: repeat(3, 1fr) !important; }
+.painel li span { min-width: 0; overflow-wrap: anywhere; }
+.registro li { padding: 5px 0; color: var(--tinta-2); font-size: 14.5px; line-height: 1.35; }
+.registro li b { color: var(--tinta-3); font-weight: 500; }
+.regras-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.regras-lista h3 { font: 700 17px/1.3 var(--fonte-titulo); color: var(--ouro-escuro); margin-bottom: 6px; }
+.regras-lista p:last-child { margin: 0; }
+.bonus { border-collapse: collapse; margin: 14px 0; min-width: min(100%, 420px); }
+.bonus td { padding: 6px 14px 6px 0; border-bottom: 1px solid var(--linha); }
+.bonus .num { font-weight: 700; }
+
+/* janela */
+dialog { padding: 0; border: 0; background: none; color: inherit; width: min(540px, calc(100vw - 24px)); }
+dialog::backdrop { background: rgba(8, 5, 3, 0.68); }
+.opcao-atraso { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.opcao-atraso .campo { margin: 0; flex: 1 1 190px; }
+.ou { margin: 10px 0; color: var(--tinta-3); }
+.erro-janela { min-height: 1.5em; margin: 10px 0 6px; color: var(--sangue-tinta); font-weight: 500; }
+
+@container (max-width: 720px) {
+  .vaga { grid-template-columns: 24px 62px minmax(0, 1fr) auto; }
+  .vaga-acoes { grid-column: 3 / -1; grid-row: 2; justify-content: flex-start; max-width: none; }
+}
+@media (max-width: 760px) {
+  .marca .longo { display: none; }
+  .topo .acoes { flex: none; flex-wrap: nowrap; }
+  #novo .segmentos button { padding-inline: 10px; font-size: 14px; }
+  .cartao { padding: 14px; }
+  .vaga { column-gap: 8px; }
+  .vaga { grid-template-columns: 24px 62px minmax(0, 1fr); }
+  .vaga-acoes { grid-column: 1 / 4; grid-row: 2; padding-right: 116px; }
+  .setas { grid-column: 1 / 4; grid-row: 2; justify-self: end; align-self: end; }
+  .setas .btn { width: 36px; height: 40px; }
+}
+/* abaixo de 1240px o resumo vai para depois da ordem, para o combate ficar no alto */
+@media (max-width: 1240px) {
+  .app { grid-template-areas: 'nav main' 'nav painel'; }
+  .painel { padding: 4px 36px 40px; border: 0; }
+  .painel-in { display: block; position: static; max-height: none; }
+  .painel .ident { display: none; }
+}
+@media (max-width: 760px) {
+  .app { grid-template-areas: 'nav' 'main' 'painel'; grid-template-rows: auto auto 1fr; }
+  .painel { padding: 4px 16px 32px; }
+}
+/* no combate, "Encerrar turno" fica sempre à mão enquanto a lista rola */
+.passo-pe.fixo { position: sticky; bottom: 0; z-index: 5; margin-top: 20px; }
+[data-tema] .passo-pe.fixo { background: var(--papel); padding-bottom: 14px; }
+@media (pointer: coarse) {
+  .setas .btn, .teste .btn.icone { width: 44px; height: 44px; }
+  .pega { width: 36px; height: 44px; margin-left: -8px; }
+  .vaga-acoes { padding-right: 140px; }
+}
